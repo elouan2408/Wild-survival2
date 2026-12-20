@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>WILD SURVIVAL — Forêt</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a12;color:#fff;font-family:system-ui,-apple-system,Arial}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:10px;left:10px;z-index:2;width:min(245px,65vw);padding:11px 12px;border:1px solid #ffffff30;border-radius:13px;background:#07120ddd;backdrop-filter:blur(8px);font-size:12px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.stat{display:grid;grid-template-columns:52px 1fr 30px;gap:6px;align-items:center;margin:5px 0}.bar{height:7px;background:#ffffff25;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:#7ed46c}.inv{margin-top:8px;padding-top:7px;border-top:1px solid #ffffff25;line-height:1.55}
+#prompt{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:2;padding:9px 13px;border-radius:10px;background:#07120ddd;border:1px solid #ffffff30;font-size:12px;text-align:center;max-width:92vw;white-space:normal}
+#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:#ffffffbb;pointer-events:none}
+#menu{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:linear-gradient(#07120dcc,#07120eee),radial-gradient(ellipse,#456b42,#101a12);padding:18px}
+.panel{max-width:480px;width:100%;padding:24px;border:1px solid #ffffff35;border-radius:20px;background:#0b190feF;text-align:center;box-shadow:0 20px 70px #0009}.panel h1{letter-spacing:2px;margin:6px 0}.panel p{color:#d5dfd1;line-height:1.5;font-size:14px}.panel button,.action{border:0;border-radius:10px;padding:12px 17px;background:#8acb67;color:#10200c;font-weight:800;font-size:14px}
+#actions{position:fixed;right:12px;bottom:72px;z-index:3;display:flex;flex-direction:column;gap:8px}#actions button{background:#07120dcc;color:white;border:1px solid #ffffff55;border-radius:11px;padding:10px 12px;font-weight:700}
+#move{position:fixed;left:12px;bottom:68px;z-index:3;display:grid;grid-template-columns:repeat(3,43px);gap:4px}#move button{height:43px;background:#07120dcc;color:white;border:1px solid #ffffff55;border-radius:10px;font-size:17px}
+#look{position:fixed;right:15px;bottom:220px;width:90px;height:90px;border:1px solid #ffffff55;border-radius:50%;background:#07120d66;z-index:3;touch-action:none}
+#map{position:fixed;right:10px;top:10px;width:112px;height:112px;border-radius:12px;border:1px solid #ffffff66;background:#07120ddd;z-index:2}
+#toast{position:fixed;top:135px;left:50%;transform:translateX(-50%);background:#07120de8;border:1px solid #ffffff33;padding:8px 12px;border-radius:9px;z-index:4;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+#craft{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,90vw);display:none;background:#0b190ff5;border:1px solid #ffffff44;border-radius:16px;padding:16px;box-shadow:0 10px 50px #0009}
+#craft h3{margin:0 0 10px}#craft button{width:100%;margin:5px 0;text-align:left;background:#203d27;color:white;border:1px solid #ffffff25;border-radius:9px;padding:10px}
+@media(pointer:fine){#move,#look{display:none}}
+</style></head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+ <div class="top"><b>🌲 WILD SURVIVAL</b><span id="clock">08:00</span></div>
+ <div class="stat">❤️<div class="bar"><i id="hp"></i></div><span id="hpv">100</span></div>
+ <div class="stat">🍎<div class="bar"><i id="food"></i></div><span id="foodv">100</span></div>
+ <div class="stat">💧<div class="bar"><i id="water"></i></div><span id="waterv">100</span></div>
+ <div class="inv" id="inventory">🪵 Bois 0 · 🪨 Pierre 0<br>🫐 Baies 0 · 🐟 Poisson 0<br>🪓 Outil : aucun</div>
+</div>
+<canvas id="map" width="112" height="112"></canvas><div id="cross">+</div><div id="toast"></div>
+<div id="prompt">Clique pour jouer · ZQSD/WASD pour marcher · Souris pour regarder · E interagir · I fabrication</div>
+<div id="move"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div><div id="look"></div>
+<div id="actions"><button id="use">✋ Interagir (E)</button><button id="bag">🧰 Fabrication (I)</button></div>
+<div id="craft"><h3>🧰 Fabrication & construction</h3><div id="recipes"></div><button id="closeCraft">Fermer</button></div>
+<div id="menu"><div class="panel"><div style="font-size:42px">🌲</div><h1>WILD SURVIVAL</h1><p>Tu es seul au cœur d’une immense forêt. Explore, récupère des ressources, trouve le lac, fabrique tes outils et construis un abri.</p><p><b>Commandes :</b> ZQSD / WASD · Souris · E · I<br>Sur téléphone, utilise les commandes à l’écran.</p><button id="start">COMMENCER L’AVENTURE</button><p style="font-size:11px;opacity:.65">Prototype jouable hors connexion · Version 0.2</p></div></div>
+<script>
+(()=>{'use strict';
+const c=document.querySelector('#view'),ctx=c.getContext('2d'),map=document.querySelector('#map'),m=map.getContext('2d');
+let W=innerWidth,H=innerHeight,keys={},started=false,paused=false,px=0,pz=0,angle=0,health=100,hunger=100,thirst=100,wood=0,stone=0,berries=0,fish=0,axe=false,rod=false,shelter=false,fire=false,time=8*60,day=1,last=performance.now(),toastTimer;
+function resize(){W=innerWidth;H=innerHeight;c.width=W*devicePixelRatio;c.height=H*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}addEventListener('resize',resize);resize();
+const world={trees:[],rocks:[],bushes:[],animals:[],lake:{x:18,z:14,r:7}};
+function rnd(a,b){return a+Math.random()*(b-a)}
+for(let i=0;i<190;i++){let x=rnd(-65,65),z=rnd(-65,65);if(Math.hypot(x,z)<7||Math.hypot(x-18,z-14)<9)continue;world.trees.push({x,z,r:rnd(.6,1.3),type:'tree',gone:false})}
+for(let i=0;i<70;i++){let x=rnd(-60,60),z=rnd(-60,60);if(Math.hypot(x,z)<5)continue;world.rocks.push({x,z,r:.45,type:'rock',gone:false})}
+for(let i=0;i<45;i++){let x=rnd(-55,55),z=rnd(-55,55);world.bushes.push({x,z,r:.5,type:'bush',gone:false})}
+for(let i=0;i<9;i++)world.animals.push({x:rnd(-30,30),z:rnd(-30,30),a:rnd(0,6.28),speed:rnd(.3,.7),alive:true});
+function say(t){let el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,1800)}
+function distance(o){return Math.hypot(o.x-px,o.z-pz)}
+function nearest(){let all=[...world.trees,...world.rocks,...world.bushes].filter(o=>!o.gone);let b=null,d=2.7;for(let o of all){let q=distance(o);if(q<d){d=q;b=o}}if(Math.hypot(px-world.lake.x,pz-world.lake.z)<world.lake.r+1.5)return {type:'lake'};for(let a of world.animals)if(a.alive&&distance(a)<2.5)return {type:'animal',obj:a};return b}
+function interact(){let o=nearest();if(!o){say('Aucune ressource à proximité. Explore la forêt.');return}if(o.type==='tree'){wood+=axe?4:2;o.gone=true;say('🪵 Bois récupéré !')}else if(o.type==='rock'){stone++;o.gone=true;say('🪨 Pierre récupérée !')}else if(o.type==='bush'){berries+=2;o.gone=true;say('🫐 Deux poignées de baies récoltées.')}else if(o.type==='lake'){if(rod){fish++;say('🐟 Tu as pêché un poisson.')}else{thirst=Math.min(100,thirst+28);say('💧 Tu bois de l’eau fraîche.')} }else if(o.type==='animal'){say('🦌 L’animal s’enfuit dans les arbres.');o.obj.a+=Math.PI/2}}
+function updateHud(){for(let [id,v] of [['hp',health],['food',hunger],['water',thirst]])document.querySelector('#'+id).style.width=Math.max(0,v)+'%';document.querySelector('#hpv').textContent=Math.round(health);document.querySelector('#foodv').textContent=Math.round(hunger);document.querySelector('#waterv').textContent=Math.round(thirst);document.querySelector('#inventory').innerHTML=`🪵 Bois ${wood} · 🪨 Pierre ${stone}<br>🫐 Baies ${berries} · 🐟 Poisson ${fish}<br>🪓 Outil : ${axe?'hache':''}${rod?' canne':''}${!axe&&!rod?'aucun':''}${shelter?' · 🛖 Abri':''}${fire?' · 🔥 Feu':''}`}
+function recipe(label,cost,fn){let b=document.createElement('button');b.textContent=label+' — '+cost;b.onclick=fn;document.querySelector('#recipes').append(b)}
+function openCraft(){let r=document.querySelector('#recipes');r.innerHTML='';recipe('🪓 Fabriquer une hache','3 bois + 2 pierres',()=>{if(wood>=3&&stone>=2&&!axe){wood-=3;stone-=2;axe=true;say('Hache fabriquée : récolte plus de bois.')}else say('Ressources insuffisantes ou hache déjà fabriquée.');updateHud()});recipe('🎣 Fabriquer une canne à pêche','3 bois',()=>{if(wood>=3&&!rod){wood-=3;rod=true;say('Canne fabriquée : pêche au lac.')}else say('Il te faut 3 bois.');updateHud()});recipe('🛖 Construire un abri','8 bois + 3 pierres',()=>{if(wood>=8&&stone>=3&&!shelter){wood-=8;stone-=3;shelter=true;say('Abri construit ! Tu peux te reposer près de lui.')}else say('Ressources insuffisantes ou abri déjà construit.');updateHud()});recipe('🔥 Construire un feu de camp','4 bois + 2 pierres',()=>{if(wood>=4&&stone>=2&&!fire){wood-=4;stone-=2;fire=true;say('Feu de camp allumé.')}else say('Ressources insuffisantes ou feu déjà construit.');updateHud()});recipe('🍲 Manger des baies','1 baie',()=>{if(berries){berries--;hunger=Math.min(100,hunger+22);say('Tu manges des baies.')}else say('Tu n’as pas de baies.');updateHud()});recipe('🐟 Manger un poisson','1 poisson',()=>{if(fish){fish--;hunger=Math.min(100,hunger+45);say('Tu manges le poisson.');}else say('Tu n’as pas de poisson.');updateHud()});document.querySelector('#craft').style.display='block'}
+function closeCraft(){document.querySelector('#craft').style.display='none'}
+document.querySelector('#bag').onclick=openCraft;document.querySelector('#closeCraft').onclick=closeCraft;document.querySelector('#use').onclick=interact;
+document.querySelector('#start').onclick=()=>{started=true;document.querySelector('#menu').style.display='none';c.requestPointerLock?.()};
+document.addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if(k==='e')interact();if(k==='i')openCraft();if(k==='escape')closeCraft()});document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let locked=false;document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===c);c.addEventListener('click',()=>{if(started&&!locked)c.requestPointerLock?.()});document.addEventListener('mousemove',e=>{if(locked)angle+=e.movementX*.0025});
+document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+let look=document.querySelector('#look'),lx=0;look.addEventListener('pointerdown',e=>{lx=e.clientX;look.setPointerCapture(e.pointerId)});look.addEventListener('pointermove',e=>{if(e.buttons){angle+=(e.clientX-lx)*.012;lx=e.clientX}});
+function project(x,z){let dx=x-px,dz=z-pz,ca=Math.cos(angle),sa=Math.sin(angle),xx=dx*ca-dz*sa,zz=dx*sa+dz*ca;return {x:W/2+xx/(zz||.001)*H*.75,y:H*.53+H*.75/(zz||.001),d:Math.hypot(dx,dz),zz}}
+function drawWorld(){let sky=ctx.createLinearGradient(0,0,0,H*.58);sky.addColorStop(0,'#78a5b6');sky.addColorStop(1,'#c2cba8');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H*.58);let ground=ctx.createLinearGradient(0,H*.48,0,H);ground.addColorStop(0,'#5e7b45');ground.addColorStop(1,'#1d3824');ctx.fillStyle=ground;ctx.fillRect(0,H*.48,W,H*.52);
+ // sun
+ ctx.fillStyle='#ffe9ad';ctx.beginPath();ctx.arc(W*.78,H*.17,30,0,Math.PI*2);ctx.fill();
+ let objects=[];for(let t of world.trees)if(!t.gone)objects.push({...t,kind:'tree'});for(let t of world.rocks)if(!t.gone)objects.push({...t,kind:'rock'});for(let t of world.bushes)if(!t.gone)objects.push({...t,kind:'bush'});for(let a of world.animals)if(a.alive)objects.push({...a,kind:'animal'});
+ objects.push({x:world.lake.x,z:world.lake.z,r:world.lake.r,kind:'lake'});
+ objects.sort((a,b)=>project(b.x,b.z).zz-project(a.x,a.z).zz);
+ for(let o of objects){let p=project(o.x,o.z);if(p.zz<.7||p.zz>90)continue;let scale=H/p.zz*.45,x=p.x,y=H*.55+scale*.25;if(x<-100||x>W+100)continue;
+ if(o.kind==='tree'){let h=scale*3.1,w=scale*1.25;ctx.fillStyle='#503b29';ctx.fillRect(x-w*.13,y-h*.25,w*.26,h*.55);ctx.fillStyle='#21472b';ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x-w,y+h*.05);ctx.lineTo(x+w,y+h*.05);ctx.closePath();ctx.fill();ctx.fillStyle='#2e6038';ctx.beginPath();ctx.moveTo(x,y-h*.7);ctx.lineTo(x-w*.8,y-h*.05);ctx.lineTo(x+w*.8,y-h*.05);ctx.fill()}
+ else if(o.kind==='rock'){ctx.fillStyle='#858b80';ctx.beginPath();ctx.ellipse(x,y,scale*.45,scale*.28,0,0,Math.PI*2);ctx.fill()}
+ else if(o.kind==='bush'){ctx.fillStyle='#285b32';ctx.beginPath();ctx.arc(x,y,scale*.35,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a32f4c';ctx.beginPath();ctx.arc(x-scale*.12,y-scale*.1,Math.max(2,scale*.06),0,7);ctx.fill()}
+ else if(o.kind==='animal'){ctx.fillStyle='#8c7654';ctx.beginPath();ctx.ellipse(x,y,scale*.28,scale*.17,0,0,7);ctx.fill();ctx.fillRect(x+scale*.1,y-scale*.22,scale*.08,scale*.2)}
+ else if(o.kind==='lake'){ctx.fillStyle='#4b9ba8';ctx.beginPath();ctx.ellipse(x,y,scale*.75,scale*.3,0,0,7);ctx.fill()}
+ }
+ // player's cabin/fire marker in nearby world
+ if(shelter){let p=project(px+2,pz+2);ctx.fillStyle='#795235';ctx.fillRect(p.x-18,p.y-22,36,25);ctx.fillStyle='#4a2d1d';ctx.beginPath();ctx.moveTo(p.x-23,p.y-22);ctx.lineTo(p.x,p.y-42);ctx.lineTo(p.x+23,p.y-22);ctx.fill()}
+ if(fire){let p=project(px+2.7,pz+2);ctx.fillStyle='#ff9b37';ctx.beginPath();ctx.arc(p.x,p.y-10,8,0,7);ctx.fill()}
+}
+function drawMap(){m.clearRect(0,0,112,112);m.fillStyle='#203e2a';m.fillRect(0,0,112,112);m.fillStyle='#4b9ba8';m.beginPath();m.arc(56+world.lake.x*.65,56+world.lake.z*.65,world.lake.r*.65,0,7);m.fill();m.fillStyle='#79925a';for(let t of world.trees){let x=56+(t.x-px)*.65,y=56+(t.z-pz)*.65;if(x>0&&x<112&&y>0&&y<112){m.fillRect(x,y,2,2)}}m.fillStyle='#fff';m.beginPath();m.arc(56,56,3,0,7);m.fill();m.strokeStyle='#fff';m.beginPath();m.moveTo(56,56);m.lineTo(56-Math.sin(angle)*9,56-Math.cos(angle)*9);m.stroke()}
+function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(started&&document.querySelector('#craft').style.display!=='block'){let f=(keys.w||keys.z?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a||keys.q?1:0);let speed=5*dt;px+=(-Math.sin(angle)*f+Math.cos(angle)*s)*speed;pz+=(-Math.cos(angle)*f-Math.sin(angle)*s)*speed;px=Math.max(-75,Math.min(75,px));pz=Math.max(-75,Math.min(75,pz));time+=dt*1.5;hunger=Math.max(0,hunger-dt*.11);thirst=Math.max(0,thirst-dt*.17);if(hunger===0||thirst===0)health=Math.max(0,health-dt*.35);if(shelter&&Math.hypot(px-2,pz-2)<4)health=Math.min(100,health+dt*.3);if(fire&&Math.hypot(px-2.7,pz-2)<4)health=Math.min(100,health+dt*.15);for(let a of world.animals){a.x+=Math.cos(a.a)*a.speed*dt;a.z+=Math.sin(a.a)*a.speed*dt;if(Math.random()<.006)a.a+=rnd(-1,1)}}
+ let mins=Math.floor(time)%1440;document.querySelector('#clock').textContent=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');drawWorld();drawMap();updateHud();let n=nearest();document.querySelector('#prompt').textContent=health<=0?'Tu es épuisé. Recharge la page pour recommencer.':n?(n.type==='tree'?'E : couper du bois':n.type==='rock'?'E : ramasser une pierre':n.type==='bush'?'E : cueillir des baies':n.type==='lake'?(rod?'E : pêcher':'E : boire au lac'):'Un animal sauvage est proche'):'Explore la forêt · Trouve le lac bleu sur la mini-carte · E pour interagir';requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+})();
+</script></body></html>
